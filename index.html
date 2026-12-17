@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>化学式・化学反応式ピックアップ</title>
+    <!-- PWA（アプリ化）設定 -->
+    <meta name="theme-color" content="#1e293b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="化学式ピックアップ">
+    <link rel="manifest" id="pwaManifest">
+    <!-- スタイリング用のTailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 化学式を見やすくするためのフォント調整 */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
+        }
+        /* 下付き文字のバランス調整 */
+        sub {
+            font-size: 0.72em;
+            bottom: -0.22em;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+    <div class="max-w-2xl mx-auto px-4 py-8 sm:py-12">
+        <!-- ヘッダー -->
+        <header class="mb-6">
+            <div class="flex items-start justify-between gap-3">
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">
+                    化学式・化学反応式ピックアップ
+                </h1>
+                <!-- 右上のボタンエリア（今の画面は変えずに右上だけ追加） -->
+                <div class="shrink-0 flex items-center gap-2">
+                    <button
+                        type="button"
+                        id="openHomeGuideBtn"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 active:bg-slate-200 transition shadow-sm"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5M5 9.5V20a1 1 0 001 1h12a1 1 0 001-1V9.5"/>
+                        </svg>
+                        <span>ホームに追加</span>
+                    </button>
+                    <button
+                        type="button"
+                        id="openQuizBtn"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 active:bg-blue-200 transition shadow-sm"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                        </svg>
+                        <span>過去問</span>
+                    </button>
+                </div>
+            </div>
+            <p class="text-sm text-slate-600 mt-1">
+                元素記号（例: H, O, Fe）や名称（例: 水, 燃焼, ナイロン, PET）を入力すると、該当する式を表示します。
+            </p>
+        </header>
+
+        <!-- 検索入力エリア -->
+        <div class="mb-6">
+            <label for="elementInput" class="sr-only">元素記号または名称を入力</label>
+            <input
+                type="text"
+                id="elementInput"
+                placeholder="元素記号・名称を入力（例: Fe, 水, 燃焼, ナイロン）"
+                autocomplete="off"
+                class="w-full px-4 py-3 text-lg bg-white border border-slate-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+            >
+            <p id="resultCount" class="text-xs text-slate-500 mt-2 ml-1"></p>
+        </div>
+
+        <!-- 結果表示エリア -->
+        <main id="resultsContainer" class="space-y-3">
+            <!-- JavaScriptでここに結果が描画されます -->
+        </main>
+    </div>
+
+    <!-- 過去の問題集モーダル -->
+    <div
+        id="quizModal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quizModalTitle"
+    >
+        <div class="w-full max-w-lg bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]">
+            <!-- モーダルヘッダー -->
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
+                <div class="min-w-0">
+                    <h2 id="quizModalTitle" class="text-base sm:text-lg font-bold text-slate-900 truncate">
+                        過去の問題集
+                    </h2>
+                    <p id="quizModalSubtitle" class="text-xs text-slate-500 mt-0.5">
+                        問題集のタイトルを選んで、過去問と解説を確認できます。
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    id="closeQuizBtn"
+                    class="shrink-0 ml-3 p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition"
+                    aria-label="閉じる"
+                >
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- モーダル本文（タイトル一覧 / 問題一覧 / 解説表示を切り替え） -->
+            <div id="quizModalBody" class="p-5 overflow-y-auto space-y-3">
+                <!-- JavaScriptで描画されます -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ホーム画面に追加する手順モーダル -->
+    <div
+        id="homeGuideModal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="homeGuideTitle"
+    >
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
+                <h2 id="homeGuideTitle" class="text-base sm:text-lg font-bold text-slate-900">
+                    ホーム画面に追加する方法
+                </h2>
+                <button
+                    type="button"
+                    id="closeHomeGuideBtn"
+                    class="shrink-0 ml-3 p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition"
+                    aria-label="閉じる"
+                >
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4 text-sm text-slate-700">
+                <p class="text-xs text-slate-500">
+                    お使いの端末のブラウザ操作から、このアプリをホーム画面やデスクトップに追加できます。
+                </p>
+                <!-- Android / PC（対応ブラウザ）向けの直接インストールボタン -->
+                <div id="directInstallArea" class="hidden">
+                    <button
+                        type="button"
+                        id="installAppBtn"
+                        class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-xl shadow-sm transition text-sm"
+                    >
+                        この端末にアプリとしてインストール
+                    </button>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                    <div class="font-bold text-slate-900 mb-1">Android（Chrome）</div>
+                    <ol class="list-decimal list-inside space-y-1 text-slate-600 text-xs sm:text-sm">
+                        <li>右上のメニュー（︙）をタップ</li>
+                        <li>「ホーム画面に追加」または「アプリをインストール」を選択</li>
+                        <li>「追加」をタップ</li>
+                    </ol>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                    <div class="font-bold text-slate-900 mb-1">パソコン（Chrome / Edge）</div>
+                    <ol class="list-decimal list-inside space-y-1 text-slate-600 text-xs sm:text-sm">
+                        <li>右上のメニュー（︙ または …）を開く</li>
+                        <li>「キャスト、保存、共有」→「ショートカットを作成」を選択</li>
+                        <li>ブックマークする場合は <span class="font-semibold">Ctrl+D</span>（Macは <span class="font-semibold">⌘+D</span>）</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 内蔵データ（外部API不使用）
+         * type: '化学式' または '化学反応式'
+         * name: 名称・反応名
+         * expr: 画面に表示する式（下付き文字や矢印を含む）
+         * raw:  元素記号で検索するためのプレーンテキストの式
+         */
+        const chemicalData = [
+            // --- 化学式 ---
+            { type: '化学式', name: '水', expr: 'H<sub>2</sub>O', raw: 'H2O' },
+            { type: '化学式', name: '水素', expr: 'H<sub>2</sub>', raw: 'H2' },
+            { type: '化学式', name: '酸素', expr: 'O<sub>2</sub>', raw: 'O2' },
+            { type: '化学式', name: 'オゾン', expr: 'O<sub>3</sub>', raw: 'O3' },
+            { type: '化学式', name: '窒素', expr: 'N<sub>2</sub>', raw: 'N2' },
+            { type: '化学式', name: '二酸化炭素', expr: 'CO<sub>2</sub>', raw: 'CO2' },
+            { type: '化学式', name: '一酸化炭素', expr: 'CO', raw: 'CO' },
+            { type: '化学式', name: 'アンモニア', expr: 'NH<sub>3</sub>', raw: 'NH3' },
+            { type: '化学式', name: 'メタン', expr: 'CH<sub>4</sub>', raw: 'CH4' },
+            { type: '化学式', name: 'エタノール', expr: 'C<sub>2</sub>H<sub>5</sub>OH', raw: 'C2H5OH' },
+            { type: '化学式', name: '酢酸', expr: 'CH<sub>3</sub>COOH', raw: 'CH3COOH' },
+            { type: '化学式', name: 'グルコース（ブドウ糖）', expr: 'C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>', raw: 'C6H12O6' },
+            { type: '化学式', name: '塩化ナトリウム', expr: 'NaCl', raw: 'NaCl' },
+            { type: '化学式', name: '水酸化ナトリウム', expr: 'NaOH', raw: 'NaOH' },
+            { type: '化学式', name: '炭酸水素ナトリウム', expr: 'NaHCO<sub>3</sub>', raw: 'NaHCO3' },
+            { type: '化学式', name: '炭酸ナトリウム', expr: 'Na<sub>2</sub>CO<sub>3</sub>', raw: 'Na2CO3' },
+            { type: '化学式', name: '塩化水素（塩酸）', expr: 'HCl', raw: 'HCl' },
+            { type: '化学式', name: '硫酸', expr: 'H<sub>2</sub>SO<sub>4</sub>', raw: 'H2SO4' },
+            { type: '化学式', name: '硝酸', expr: 'HNO<sub>3</sub>', raw: 'HNO3' },
+            { type: '化学式', name: '過酸化水素', expr: 'H<sub>2</sub>O<sub>2</sub>', raw: 'H2O2' },
+            { type: '化学式', name: '二酸化硫黄', expr: 'SO<sub>2</sub>', raw: 'SO2' },
+            { type: '化学式', name: '炭酸カルシウム', expr: 'CaCO<sub>3</sub>', raw: 'CaCO3' },
+            { type: '化学式', name: '水酸化カルシウム', expr: 'Ca(OH)<sub>2</sub>', raw: 'Ca(OH)2' },
+            { type: '化学式', name: '酸化鉄(III)', expr: 'Fe<sub>2</sub>O<sub>3</sub>', raw: 'Fe2O3' },
+            { type: '化学式', name: '四酸化三鉄', expr: 'Fe<sub>3</sub>O<sub>4</sub>', raw: 'Fe3O4' },
+            { type: '化学式', name: '酸化銅(II)', expr: 'CuO', raw: 'CuO' },
+            { type: '化学式', name: '硫酸銅(II)', expr: 'CuSO<sub>4</sub>', raw: 'CuSO4' },
+            { type: '化学式', name: '塩化銀', expr: 'AgCl', raw: 'AgCl' },
+            { type: '化学式', name: '酸化アルミニウム', expr: 'Al<sub>2</sub>O<sub>3</sub>', raw: 'Al2O3' },
+
+            // --- 高分子化学（化学式） ---
+            { type: '化学式', name: 'ポリエチレン (PE)', expr: '[−CH<sub>2</sub>−CH<sub>2</sub>−]<sub>n</sub>', raw: 'CH2CH2' },
+            { type: '化学式', name: 'ポリプロピレン (PP)', expr: '[−CH<sub>2</sub>−CH(CH<sub>3</sub>)−]<sub>n</sub>', raw: 'CH2CHCH3' },
+            { type: '化学式', name: 'ポリ塩化ビニル (PVC)', expr: '[−CH<sub>2</sub>−CHCl−]<sub>n</sub>', raw: 'CH2CHCl' },
+            { type: '化学式', name: 'ポリスチレン (PS)', expr: '[−CH<sub>2</sub>−CH(C<sub>6</sub>H<sub>5</sub>)−]<sub>n</sub>', raw: 'CH2CHC6H5' },
+            { type: '化学式', name: 'ポリテトラフルオロエチレン (PTFE / テフロン)', expr: '[−CF<sub>2</sub>−CF<sub>2</sub>−]<sub>n</sub>', raw: 'CF2CF2' },
+            { type: '化学式', name: 'ポリメタクリル酸メチル (PMMA / アクリル樹脂)', expr: '[−CH<sub>2</sub>−C(CH<sub>3</sub>)(COOCH<sub>3</sub>)−]<sub>n</sub>', raw: 'CH2CCH3COOCH3' },
+            { type: '化学式', name: 'ポリアクリロニトリル (PAN)', expr: '[−CH<sub>2</sub>−CH(CN)−]<sub>n</sub>', raw: 'CH2CHCN' },
+            { type: '化学式', name: 'ポリビニルアルコール (PVA)', expr: '[−CH<sub>2</sub>−CH(OH)−]<sub>n</sub>', raw: 'CH2CHOH' },
+            { type: '化学式', name: 'ナイロン6,6（ポリアミド）', expr: '[−NH−(CH<sub>2</sub>)<sub>6</sub>−NH−CO−(CH<sub>2</sub>)<sub>4</sub>−CO−]<sub>n</sub>', raw: 'NHCH2NHCOCH2CO' },
+            { type: '化学式', name: 'ポリエチレンテレフタレート (PET)', expr: '[−O−CH<sub>2</sub>−CH<sub>2</sub>−O−CO−C<sub>6</sub>H<sub>4</sub>−CO−]<sub>n</sub>', raw: 'OCH2CH2OCOC6H4CO' },
+            { type: '化学式', name: 'ポリジメチルシロキサン (PDMS / シリコーン)', expr: '[−Si(CH<sub>3</sub>)<sub>2</sub>−O−]<sub>n</sub>', raw: 'SiCH3O' },
+            { type: '化学式', name: '天然ゴム（ポリイソプレン）', expr: '[−CH<sub>2</sub>−C(CH<sub>3</sub>)=CH−CH<sub>2</sub>−]<sub>n</sub>', raw: 'CH2CCH3CHCH2' },
+            { type: '化学式', name: 'デンプン / セルロース（多糖類）', expr: '(C<sub>6</sub>H<sub>10</sub>O<sub>5</sub>)<sub>n</sub>', raw: 'C6H10O5' },
+
+            // --- 有機化学（化学式） ---
+            { type: '化学式', name: 'ベンゼン', expr: 'C<sub>6</sub>H<sub>6</sub>', raw: 'C6H6' },
+            { type: '化学式', name: 'トルエン（メチルベンゼン）', expr: 'C<sub>6</sub>H<sub>5</sub>CH<sub>3</sub>', raw: 'C6H5CH3' },
+            { type: '化学式', name: 'フェノール', expr: 'C<sub>6</sub>H<sub>5</sub>OH', raw: 'C6H5OH' },
+            { type: '化学式', name: 'アニリン', expr: 'C<sub>6</sub>H<sub>5</sub>NH<sub>2</sub>', raw: 'C6H5NH2' },
+            { type: '化学式', name: 'ニトロベンゼン', expr: 'C<sub>6</sub>H<sub>5</sub>NO<sub>2</sub>', raw: 'C6H5NO2' },
+            { type: '化学式', name: '安息香酸', expr: 'C<sub>6</sub>H<sub>5</sub>COOH', raw: 'C6H5COOH' },
+            { type: '化学式', name: 'サリチル酸', expr: 'C<sub>6</sub>H<sub>4</sub>(OH)COOH', raw: 'C6H4OHCOOH' },
+            { type: '化学式', name: 'アセチルサリチル酸（アスピリン）', expr: 'C<sub>6</sub>H<sub>4</sub>(OCOCH<sub>3</sub>)COOH', raw: 'C6H4OCOCH3COOH' },
+            { type: '化学式', name: 'エチレン（エテン）', expr: 'CH<sub>2</sub>=CH<sub>2</sub>', raw: 'CH2=CH2' },
+            { type: '化学式', name: 'アセチレン（エチン）', expr: 'CH≡CH', raw: 'CHCH' },
+            { type: '化学式', name: 'アセトアルデヒド', expr: 'CH<sub>3</sub>CHO', raw: 'CH3CHO' },
+            { type: '化学式', name: 'アセトン', expr: 'CH<sub>3</sub>COCH<sub>3</sub>', raw: 'CH3COCH3' },
+            { type: '化学式', name: 'ジエチルエーテル', expr: 'C<sub>2</sub>H<sub>5</sub>OC<sub>2</sub>H<sub>5</sub>', raw: 'C2H5OC2H5' },
+            { type: '化学式', name: '酢酸エチル（エステル）', expr: 'CH<sub>3</sub>COOC<sub>2</sub>H<sub>5</sub>', raw: 'CH3COOC2H5' },
+            { type: '化学式', name: 'グリセリン（グリセロール）', expr: 'C<sub>3</sub>H<sub>5</sub>(OH)<sub>3</sub>', raw: 'C3H5OH3' },
+            { type: '化学式', name: 'p-フェニルアゾフェノール（アゾ化合物・橙赤色色素）', expr: 'C<sub>6</sub>H<sub>5</sub>−N=N−C<sub>6</sub>H<sub>4</sub>OH', raw: 'C6H5NNC6H4OH' },
+
+            // --- 電池・電気化学（化学式） ---
+            { type: '化学式', name: '酸化鉛(IV)（鉛蓄電池の正極）', expr: 'PbO<sub>2</sub>', raw: 'PbO2' },
+            { type: '化学式', name: '硫酸鉛(II)（鉛蓄電池の放電生成物）', expr: 'PbSO<sub>4</sub>', raw: 'PbSO4' },
+            { type: '化学式', name: '酸化マンガン(IV)（乾電池の正極）', expr: 'MnO<sub>2</sub>', raw: 'MnO2' },
+            { type: '化学式', name: 'コバルト酸リチウム（リチウムイオン電池の正極）', expr: 'LiCoO<sub>2</sub>', raw: 'LiCoO2' },
+            { type: '化学式', name: '水酸化カリウム（アルカリ乾電池・燃料電池の電解液）', expr: 'KOH', raw: 'KOH' },
+
+            // --- 化学反応式 ---
+            { type: '化学反応式', name: '水素の燃焼（水の生成）', expr: '2H<sub>2</sub> + O<sub>2</sub> → 2H<sub>2</sub>O', raw: '2H2 + O2 -> 2H2O' },
+            { type: '化学反応式', name: '炭素の完全燃焼', expr: 'C + O<sub>2</sub> → CO<sub>2</sub>', raw: 'C + O2 -> CO2' },
+            { type: '化学反応式', name: 'メタンの燃焼', expr: 'CH<sub>4</sub> + 2O<sub>2</sub> → CO<sub>2</sub> + 2H<sub>2</sub>O', raw: 'CH4 + 2O2 -> CO2 + 2H2O' },
+            { type: '化学反応式', name: 'エタノールの燃焼', expr: 'C<sub>2</sub>H<sub>5</sub>OH + 3O<sub>2</sub> → 2CO<sub>2</sub> + 3H<sub>2</sub>O', raw: 'C2H5OH + 3O2 -> 2CO2 + 3H2O' },
+            { type: '化学反応式', name: '中和（塩酸と水酸化ナトリウム）', expr: 'HCl + NaOH → NaCl + H<sub>2</sub>O', raw: 'HCl + NaOH -> NaCl + H2O' },
+            { type: '化学反応式', name: '中和（硫酸と水酸化ナトリウム）', expr: 'H<sub>2</sub>SO<sub>4</sub> + 2NaOH → Na<sub>2</sub>SO<sub>4</sub> + 2H<sub>2</sub>O', raw: 'H2SO4 + 2NaOH -> Na2SO4 + 2H2O' },
+            { type: '化学反応式', name: 'アンモニアの合成（ハーバー・ボッシュ法）', expr: 'N<sub>2</sub> + 3H<sub>2</sub> ⇄ 2NH<sub>3</sub>', raw: 'N2 + 3H2 <-> 2NH3' },
+            { type: '化学反応式', name: '光合成', expr: '6CO<sub>2</sub> + 12H<sub>2</sub>O → C<sub>6</sub>H<sub>12</sub>O<sub>6</sub> + 6O<sub>2</sub> + 6H<sub>2</sub>O', raw: '6CO2 + 12H2O -> C6H12O6 + 6O2 + 6H2O' },
+            { type: '化学反応式', name: '呼吸（グルコースの分解）', expr: 'C<sub>6</sub>H<sub>12</sub>O<sub>6</sub> + 6O<sub>2</sub> → 6CO<sub>2</sub> + 6H<sub>2</sub>O', raw: 'C6H12O6 + 6O2 -> 6CO2 + 6H2O' },
+            { type: '化学反応式', name: '過酸化水素の分解', expr: '2H<sub>2</sub>O<sub>2</sub> → 2H<sub>2</sub>O + O<sub>2</sub>', raw: '2H2O2 -> 2H2O + O2' },
+            { type: '化学反応式', name: '炭酸水素ナトリウムの熱分解', expr: '2NaHCO<sub>3</sub> → Na<sub>2</sub>CO<sub>3</sub> + H<sub>2</sub>O + CO<sub>2</sub>', raw: '2NaHCO3 -> Na2CO3 + H2O + CO2' },
+            { type: '化学反応式', name: '炭酸カルシウムと塩酸', expr: 'CaCO<sub>3</sub> + 2HCl → CaCl<sub>2</sub> + H<sub>2</sub>O + CO<sub>2</sub>', raw: 'CaCO3 + 2HCl -> CaCl2 + H2O + CO2' },
+            { type: '化学反応式', name: '鉄の酸化', expr: '3Fe + 2O<sub>2</sub> → Fe<sub>3</sub>O<sub>4</sub>', raw: '3Fe + 2O2 -> Fe3O4' },
+            { type: '化学反応式', name: '銅の酸化', expr: '2Cu + O<sub>2</sub> → 2CuO', raw: '2Cu + O2 -> 2CuO' },
+            { type: '化学反応式', name: '塩化銀の沈殿生成', expr: 'AgNO<sub>3</sub> + NaCl → AgCl↓ + NaNO<sub>3</sub>', raw: 'AgNO3 + NaCl -> AgCl + NaNO3' },
+            { type: '化学反応式', name: 'アルミニウムと塩酸', expr: '2Al + 6HCl → 2AlCl<sub>3</sub> + 3H<sub>2</sub>', raw: '2Al + 6HCl -> 2AlCl3 + 3H2' },
+
+            // --- 高分子化学（化学反応式） ---
+            { type: '化学反応式', name: 'ポリエチレンの合成（付加重合）', expr: 'n CH<sub>2</sub>=CH<sub>2</sub> → [−CH<sub>2</sub>−CH<sub>2</sub>−]<sub>n</sub>', raw: 'CH2=CH2 -> CH2CH2' },
+            { type: '化学反応式', name: 'ポリプロピレンの合成（付加重合）', expr: 'n CH<sub>2</sub>=CH(CH<sub>3</sub>) → [−CH<sub>2</sub>−CH(CH<sub>3</sub>)−]<sub>n</sub>', raw: 'CH2=CHCH3 -> CH2CHCH3' },
+            { type: '化学反応式', name: 'ポリ塩化ビニルの合成（付加重合）', expr: 'n CH<sub>2</sub>=CHCl → [−CH<sub>2</sub>−CHCl−]<sub>n</sub>', raw: 'CH2=CHCl -> CH2CHCl' },
+            { type: '化学反応式', name: 'ポリテトラフルオロエチレンの合成（付加重合）', expr: 'n CF<sub>2</sub>=CF<sub>2</sub> → [−CF<sub>2</sub>−CF<sub>2</sub>−]<sub>n</sub>', raw: 'CF2=CF2 -> CF2CF2' },
+            { type: '化学反応式', name: 'ポリビニルアルコールの合成（けん化）', expr: '[−CH<sub>2</sub>−CH(OCOCH<sub>3</sub>)−]<sub>n</sub> + n NaOH → [−CH<sub>2</sub>−CH(OH)−]<sub>n</sub> + n CH<sub>3</sub>COONa', raw: 'CH2CHOCOCH3 + NaOH -> CH2CHOH + CH3COONa' },
+            { type: '化学反応式', name: 'ナイロン6,6の合成（縮合重合）', expr: 'n H<sub>2</sub>N−(CH<sub>2</sub>)<sub>6</sub>−NH<sub>2</sub> + n HOOC−(CH<sub>2</sub>)<sub>4</sub>−COOH → [−NH−(CH<sub>2</sub>)<sub>6</sub>−NH−CO−(CH<sub>2</sub>)<sub>4</sub>−CO−]<sub>n</sub> + 2n H<sub>2</sub>O', raw: 'H2NCH2NH2 + HOOCCH2COOH -> NHCH2NHCOCH2CO + H2O' },
+            { type: '化学反応式', name: 'ナイロン6の合成（ε-カプロラクタムの開環重合）', expr: 'n C<sub>6</sub>H<sub>11</sub>NO → [−NH−(CH<sub>2</sub>)<sub>5</sub>−CO−]<sub>n</sub>', raw: 'C6H11NO -> NHCH2CO' },
+            { type: '化学反応式', name: 'PETの合成（縮合重合）', expr: 'n HO−CH<sub>2</sub>−CH<sub>2</sub>−OH + n HOOC−C<sub>6</sub>H<sub>4</sub>−COOH → [−O−CH<sub>2</sub>−CH<sub>2</sub>−O−CO−C<sub>6</sub>H<sub>4</sub>−CO−]<sub>n</sub> + 2n H<sub>2</sub>O', raw: 'HOCH2CH2OH + HOOCC6H4COOH -> OCH2CH2OCOC6H4CO + H2O' },
+            { type: '化学反応式', name: 'スチレン-ブタジエンゴム(SBR)の合成（共重合）', expr: 'n CH<sub>2</sub>=CH−CH=CH<sub>2</sub> + m CH<sub>2</sub>=CH(C<sub>6</sub>H<sub>5</sub>) → [−(CH<sub>2</sub>−CH=CH−CH<sub>2</sub>)<sub>n</sub>−(CH<sub>2</sub>−CH(C<sub>6</sub>H<sub>5</sub>))<sub>m</sub>−]', raw: 'CH2=CHCH=CH2 + CH2=CHC6H5 -> CH2CHCHCH2CH2CHC6H5' },
+            { type: '化学反応式', name: 'セルロースのニトロ化（ニトロセルロース合成）', expr: '[C<sub>6</sub>H<sub>7</sub>O<sub>2</sub>(OH)<sub>3</sub>]<sub>n</sub> + 3n HNO<sub>3</sub> → [C<sub>6</sub>H<sub>7</sub>O<sub>2</sub>(ONO<sub>2</sub>)<sub>3</sub>]<sub>n</sub> + 3n H<sub>2</sub>O', raw: 'C6H7O2OH3 + HNO3 -> C6H7O2ONO23 + H2O' },
+            { type: '化学反応式', name: 'デンプンの加水分解（グルコース生成）', expr: '(C<sub>6</sub>H<sub>10</sub>O<sub>5</sub>)<sub>n</sub> + n H<sub>2</sub>O → n C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>', raw: 'C6H10O5 + H2O -> C6H12O6' },
+
+            // --- 有機化学（化学反応式） ---
+            { type: '化学反応式', name: 'ベンゼンのニトロ化', expr: 'C<sub>6</sub>H<sub>6</sub> + HNO<sub>3</sub> → C<sub>6</sub>H<sub>5</sub>NO<sub>2</sub> + H<sub>2</sub>O', raw: 'C6H6 + HNO3 -> C6H5NO2 + H2O' },
+            { type: '化学反応式', name: 'ベンゼンのスルホン化', expr: 'C<sub>6</sub>H<sub>6</sub> + H<sub>2</sub>SO<sub>4</sub> → C<sub>6</sub>H<sub>5</sub>SO<sub>3</sub>H + H<sub>2</sub>O', raw: 'C6H6 + H2SO4 -> C6H5SO3H + H2O' },
+            { type: '化学反応式', name: 'ベンゼンの臭素化（置換反応）', expr: 'C<sub>6</sub>H<sub>6</sub> + Br<sub>2</sub> → C<sub>6</sub>H<sub>5</sub>Br + HBr', raw: 'C6H6 + Br2 -> C6H5Br + HBr' },
+            { type: '化学反応式', name: 'ニトロベンゼンの還元（アニリン合成）', expr: 'C<sub>6</sub>H<sub>5</sub>NO<sub>2</sub> + 6[H] → C<sub>6</sub>H<sub>5</sub>NH<sub>2</sub> + 2H<sub>2</sub>O', raw: 'C6H5NO2 + H -> C6H5NH2 + H2O' },
+            { type: '化学反応式', name: 'エステル化（酢酸エチルの合成）', expr: 'CH<sub>3</sub>COOH + C<sub>2</sub>H<sub>5</sub>OH ⇄ CH<sub>3</sub>COOC<sub>2</sub>H<sub>5</sub> + H<sub>2</sub>O', raw: 'CH3COOH + C2H5OH <-> CH3COOC2H5 + H2O' },
+            { type: '化学反応式', name: 'エステルのけん化（酢酸エチルの加水分解）', expr: 'CH<sub>3</sub>COOC<sub>2</sub>H<sub>5</sub> + NaOH → CH<sub>3</sub>COONa + C<sub>2</sub>H<sub>5</sub>OH', raw: 'CH3COOC2H5 + NaOH -> CH3COONa + C2H5OH' },
+            { type: '化学反応式', name: 'エタノールの分子内脱水（エチレン生成）', expr: 'C<sub>2</sub>H<sub>5</sub>OH → CH<sub>2</sub>=CH<sub>2</sub> + H<sub>2</sub>O', raw: 'C2H5OH -> CH2=CH2 + H2O' },
+            { type: '化学反応式', name: 'エタノールの酸化（アセトアルデヒド生成）', expr: '2C<sub>2</sub>H<sub>5</sub>OH + O<sub>2</sub> → 2CH<sub>3</sub>CHO + 2H<sub>2</sub>O', raw: 'C2H5OH + O2 -> CH3CHO + H2O' },
+            { type: '化学反応式', name: 'サリチル酸のアセチル化（アスピリン合成）', expr: 'C<sub>6</sub>H<sub>4</sub>(OH)COOH + (CH<sub>3</sub>CO)<sub>2</sub>O → C<sub>6</sub>H<sub>4</sub>(OCOCH<sub>3</sub>)COOH + CH<sub>3</sub>COOH', raw: 'C6H4OHCOOH + CH3CO2O -> C6H4OCOCH3COOH + CH3COOH' },
+            { type: '化学反応式', name: 'エチレンへの臭素の付加反応', expr: 'CH<sub>2</sub>=CH<sub>2</sub> + Br<sub>2</sub> → CH<sub>2</sub>Br−CH<sub>2</sub>Br', raw: 'CH2=CH2 + Br2 -> CH2BrCH2Br' },
+            { type: '化学反応式', name: 'アセチレンの完全燃焼', expr: '2C<sub>2</sub>H<sub>2</sub> + 5O<sub>2</sub> → 4CO<sub>2</sub> + 2H<sub>2</sub>O', raw: 'C2H2 + O2 -> CO2 + H2O' },
+            { type: '化学反応式', name: 'p-フェニルアゾフェノールの合成（ジアゾカップリング）', expr: 'C<sub>6</sub>H<sub>5</sub>N<sub>2</sub>Cl + C<sub>6</sub>H<sub>5</sub>ONa → C<sub>6</sub>H<sub>5</sub>−N=N−C<sub>6</sub>H<sub>4</sub>OH + NaCl', raw: 'C6H5N2Cl + C6H5ONa -> C6H5NNC6H4OH + NaCl' },
+
+            // --- 電池・電気化学（化学反応式） ---
+            { type: '化学反応式', name: 'ダニエル電池（全体反応）', expr: 'Zn + Cu<sup>2+</sup> → Zn<sup>2+</sup> + Cu', raw: 'Zn + Cu -> Zn + Cu' },
+            { type: '化学反応式', name: 'ダニエル電池（負極）', expr: 'Zn → Zn<sup>2+</sup> + 2e<sup>−</sup>', raw: 'Zn -> Zn' },
+            { type: '化学反応式', name: 'ダニエル電池（正極）', expr: 'Cu<sup>2+</sup> + 2e<sup>−</sup> → Cu', raw: 'Cu -> Cu' },
+            { type: '化学反応式', name: 'ボルタ電池（全体反応）', expr: 'Zn + H<sub>2</sub>SO<sub>4</sub> → ZnSO<sub>4</sub> + H<sub>2</sub>', raw: 'Zn + H2SO4 -> ZnSO4 + H2' },
+            { type: '化学反応式', name: '鉛蓄電池（放電・充電の全体反応）', expr: 'Pb + PbO<sub>2</sub> + 2H<sub>2</sub>SO<sub>4</sub> ⇄ 2PbSO<sub>4</sub> + 2H<sub>2</sub>O', raw: 'Pb + PbO2 + H2SO4 <-> PbSO4 + H2O' },
+            { type: '化学反応式', name: '鉛蓄電池（負極の放電）', expr: 'Pb + SO<sub>4</sub><sup>2−</sup> → PbSO<sub>4</sub> + 2e<sup>−</sup>', raw: 'Pb + SO4 -> PbSO4' },
+            { type: '化学反応式', name: '鉛蓄電池（正極の放電）', expr: 'PbO<sub>2</sub> + 4H<sup>+</sup> + SO<sub>4</sub><sup>2−</sup> + 2e<sup>−</sup> → PbSO<sub>4</sub> + 2H<sub>2</sub>O', raw: 'PbO2 + H + SO4 -> PbSO4 + H2O' },
+            { type: '化学反応式', name: '水素燃料電池（全体反応）', expr: '2H<sub>2</sub> + O<sub>2</sub> → 2H<sub>2</sub>O', raw: 'H2 + O2 -> H2O' },
+            { type: '化学反応式', name: '水素燃料電池・アルカリ型（負極）', expr: 'H<sub>2</sub> + 2OH<sup>−</sup> → 2H<sub>2</sub>O + 2e<sup>−</sup>', raw: 'H2 + OH -> H2O' },
+            { type: '化学反応式', name: '水素燃料電池・アルカリ型（正極）', expr: 'O<sub>2</sub> + 2H<sub>2</sub>O + 4e<sup>−</sup> → 4OH<sup>−</sup>', raw: 'O2 + H2O -> OH' },
+            { type: '化学反応式', name: '水素燃料電池・酸性型（負極）', expr: 'H<sub>2</sub> → 2H<sup>+</sup> + 2e<sup>−</sup>', raw: 'H2 -> H' },
+            { type: '化学反応式', name: '水素燃料電池・酸性型（正極）', expr: 'O<sub>2</sub> + 4H<sup>+</sup> + 4e<sup>−</sup> → 2H<sub>2</sub>O', raw: 'O2 + H -> H2O' },
+            { type: '化学反応式', name: 'リチウムイオン電池（充放電の全体反応）', expr: 'LiCoO<sub>2</sub> + C<sub>6</sub> ⇄ Li<sub>1−x</sub>CoO<sub>2</sub> + Li<sub>x</sub>C<sub>6</sub>', raw: 'LiCoO2 + C6 <-> LiCoO2 + LiC6' },
+            { type: '化学反応式', name: 'マンガン乾電池（負極）', expr: 'Zn → Zn<sup>2+</sup> + 2e<sup>−</sup>', raw: 'Zn -> Zn' },
+            { type: '化学反応式', name: 'マンガン乾電池（正極）', expr: '2MnO<sub>2</sub> + 2NH<sub>4</sub><sup>+</sup> + 2e<sup>−</sup> → 2MnO(OH) + 2NH<sub>3</sub>', raw: 'MnO2 + NH4 -> MnOOH + NH3' },
+
+            // --- 電池での析出・沈殿および追加の電池反応 ---
+            { type: '化学式', name: '水酸化亜鉛（アルカリ電池での沈殿物）', expr: 'Zn(OH)<sub>2</sub>↓', raw: 'Zn(OH)2' },
+            { type: '化学式', name: '酸化銀(I)（酸化銀電池の正極）', expr: 'Ag<sub>2</sub>O', raw: 'Ag2O' },
+            { type: '化学式', name: 'オキシ水酸化ニッケル（ニッケル-水素電池の正極）', expr: 'NiO(OH)', raw: 'NiOOH' },
+            { type: '化学反応式', name: 'ダニエル電池の正極（銅の析出）', expr: 'Cu<sup>2+</sup> + 2e<sup>−</sup> → Cu↓', raw: 'Cu -> Cu' },
+            { type: '化学反応式', name: '鉛蓄電池の負極（硫酸鉛(II)の沈殿）', expr: 'Pb + SO<sub>4</sub><sup>2−</sup> → PbSO<sub>4</sub>↓ + 2e<sup>−</sup>', raw: 'Pb + SO4 -> PbSO4' },
+            { type: '化学反応式', name: 'アルカリマンガン乾電池（全体反応）', expr: 'Zn + 2MnO<sub>2</sub> + H<sub>2</sub>O → ZnO + 2MnO(OH)', raw: 'Zn + MnO2 + H2O -> ZnO + MnOOH' },
+            { type: '化学反応式', name: 'アルカリマンガン乾電池（負極・沈殿生成）', expr: 'Zn + 2OH<sup>−</sup> → Zn(OH)<sub>2</sub>↓ + 2e<sup>−</sup>', raw: 'Zn + OH -> Zn(OH)2' },
+            { type: '化学反応式', name: '酸化銀電池（全体反応・銀の析出）', expr: 'Zn + Ag<sub>2</sub>O → ZnO + 2Ag↓', raw: 'Zn + Ag2O -> ZnO + Ag' },
+            { type: '化学反応式', name: '酸化銀電池（正極・銀の析出）', expr: 'Ag<sub>2</sub>O + H<sub>2</sub>O + 2e<sup>−</sup> → 2Ag↓ + 2OH<sup>−</sup>', raw: 'Ag2O + H2O -> Ag + OH' },
+            { type: '化学反応式', name: 'ニッケル-水素電池（負極）', expr: 'MH + OH<sup>−</sup> ⇄ M + H<sub>2</sub>O + e<sup>−</sup>', raw: 'MH + OH <-> M + H2O' },
+            { type: '化学反応式', name: 'ニッケル-水素電池（正極）', expr: 'NiO(OH) + H<sub>2</sub>O + e<sup>−</sup> ⇄ Ni(OH)<sub>2</sub> + OH<sup>−</sup>', raw: 'NiOOH + H2O <-> Ni(OH)2 + OH' },
+
+            // --- 化学のグルメ（追加：酸・塩基／酸化還元／電気分解／沈殿生成） ---
+            // 酸・塩基反応
+            { type: '化学反応式', name: '中和（水酸化カルシウムと硫酸）', expr: 'Ca(OH)<sub>2</sub> + H<sub>2</sub>SO<sub>4</sub> → CaSO<sub>4</sub> + 2H<sub>2</sub>O', raw: 'Ca(OH)2 + H2SO4 -> CaSO4 + H2O' },
+            { type: '化学反応式', name: '酸性酸化物＋塩基（二酸化ケイ素と水酸化ナトリウム）', expr: 'SiO<sub>2</sub> + 2NaOH → Na<sub>2</sub>SiO<sub>3</sub> + H<sub>2</sub>O', raw: 'SiO2 + NaOH -> Na2SiO3 + H2O' },
+            { type: '化学反応式', name: '酸性酸化物＋塩基（二酸化炭素と水酸化カリウム）', expr: '2KOH + CO<sub>2</sub> → K<sub>2</sub>CO<sub>3</sub> + H<sub>2</sub>O', raw: 'KOH + CO2 -> K2CO3 + H2O' },
+            { type: '化学反応式', name: '塩基性酸化物＋酸（酸化カルシウムと塩酸）', expr: 'CaO + 2HCl → CaCl<sub>2</sub> + H<sub>2</sub>O', raw: 'CaO + HCl -> CaCl2 + H2O' },
+            { type: '化学反応式', name: '塩基性酸化物＋酸（酸化亜鉛と硫酸）', expr: 'ZnO + H<sub>2</sub>SO<sub>4</sub> → ZnSO<sub>4</sub> + H<sub>2</sub>O', raw: 'ZnO + H2SO4 -> ZnSO4 + H2O' },
+            { type: '化学反応式', name: '酸性酸化物＋水（炭酸の生成）', expr: 'CO<sub>2</sub> + H<sub>2</sub>O → H<sub>2</sub>CO<sub>3</sub>', raw: 'CO2 + H2O -> H2CO3' },
+            { type: '化学反応式', name: '酸性酸化物＋水（リン酸の生成）', expr: 'P<sub>4</sub>O<sub>10</sub> + 6H<sub>2</sub>O → 4H<sub>3</sub>PO<sub>4</sub>', raw: 'P4O10 + H2O -> H3PO4' },
+            { type: '化学反応式', name: '塩基性酸化物＋水（水酸化カルシウムの生成）', expr: 'CaO + H<sub>2</sub>O → Ca(OH)<sub>2</sub>', raw: 'CaO + H2O -> Ca(OH)2' },
+            { type: '化学反応式', name: '塩基性酸化物＋水（水酸化ナトリウムの生成）', expr: 'Na<sub>2</sub>O + H<sub>2</sub>O → 2NaOH', raw: 'Na2O + H2O -> NaOH' },
+            { type: '化学反応式', name: '弱酸の遊離（炭酸水素ナトリウムと塩酸）', expr: 'NaHCO<sub>3</sub> + HCl → NaCl + H<sub>2</sub>O + CO<sub>2</sub>', raw: 'NaHCO3 + HCl -> NaCl + H2O + CO2' },
+            { type: '化学反応式', name: '揮発性酸の遊離（塩化ナトリウムと濃硫酸）', expr: 'NaCl + H<sub>2</sub>SO<sub>4</sub> → NaHSO<sub>4</sub> + HCl', raw: 'NaCl + H2SO4 -> NaHSO4 + HCl' },
+
+            // 酸化・還元反応
+            { type: '化学反応式', name: '半反応式（過マンガン酸イオンの還元・酸性）', expr: 'MnO<sub>4</sub><sup>−</sup> + 8H<sup>+</sup> + 5e<sup>−</sup> → Mn<sup>2+</sup> + 4H<sub>2</sub>O', raw: 'MnO4 + H -> Mn + H2O' },
+            { type: '化学反応式', name: '半反応式（フッ素の還元）', expr: 'F<sub>2</sub> + 2e<sup>−</sup> → 2F<sup>−</sup>', raw: 'F2 -> F' },
+            { type: '化学反応式', name: '酸化還元（過マンガン酸カリウムと過酸化水素）', expr: '2KMnO<sub>4</sub> + 5H<sub>2</sub>O<sub>2</sub> + 3H<sub>2</sub>SO<sub>4</sub> → K<sub>2</sub>SO<sub>4</sub> + 2MnSO<sub>4</sub> + 5O<sub>2</sub> + 8H<sub>2</sub>O', raw: 'KMnO4 + H2O2 + H2SO4 -> K2SO4 + MnSO4 + O2 + H2O' },
+            { type: '化学反応式', name: '金属の酸化（酸化鉄(III)の生成）', expr: '4Fe + 3O<sub>2</sub> → 2Fe<sub>2</sub>O<sub>3</sub>', raw: 'Fe + O2 -> Fe2O3' },
+            { type: '化学反応式', name: '金属の酸化（マグネシウムの燃焼）', expr: '2Mg + O<sub>2</sub> → 2MgO', raw: 'Mg + O2 -> MgO' },
+            { type: '化学反応式', name: 'イオン化傾向（銅イオンと亜鉛）', expr: 'Cu<sup>2+</sup> + Zn → Cu + Zn<sup>2+</sup>', raw: 'Cu + Zn -> Cu + Zn' },
+            { type: '化学反応式', name: 'イオン化傾向（銅イオンと鉄）', expr: 'Cu<sup>2+</sup> + Fe → Cu + Fe<sup>2+</sup>', raw: 'Cu + Fe -> Cu + Fe' },
+            { type: '化学反応式', name: '金属と水の反応（カリウム）', expr: '2K + 2H<sub>2</sub>O → 2KOH + H<sub>2</sub>', raw: 'K + H2O -> KOH + H2' },
+            { type: '化学反応式', name: '金属と水の反応（カルシウム）', expr: 'Ca + 2H<sub>2</sub>O → Ca(OH)<sub>2</sub> + H<sub>2</sub>', raw: 'Ca + H2O -> Ca(OH)2 + H2' },
+            { type: '化学反応式', name: '金属と水の反応（ナトリウム）', expr: '2Na + 2H<sub>2</sub>O → 2NaOH + H<sub>2</sub>', raw: 'Na + H2O -> NaOH + H2' },
+            { type: '化学反応式', name: '金属と酸の反応（亜鉛と塩酸）', expr: 'Zn + 2HCl → ZnCl<sub>2</sub> + H<sub>2</sub>', raw: 'Zn + HCl -> ZnCl2 + H2' },
+            { type: '化学反応式', name: '金属と酸の反応（銅と熱濃硫酸）', expr: 'Cu + 2H<sub>2</sub>SO<sub>4</sub> → CuSO<sub>4</sub> + 2H<sub>2</sub>O + SO<sub>2</sub>', raw: 'Cu + H2SO4 -> CuSO4 + H2O + SO2' },
+
+            // 電気分解
+            { type: '化学反応式', name: '電気分解・H2SO4水溶液（陽極Pt / 陰極Pt）', expr: '陽極: 2H<sub>2</sub>O → O<sub>2</sub> + 4H<sup>+</sup> + 4e<sup>−</sup> ／ 陰極: 2H<sup>+</sup> + 2e<sup>−</sup> → H<sub>2</sub>', raw: 'H2O -> O2 + H / H -> H2' },
+            { type: '化学反応式', name: '電気分解・Na2SO4水溶液（陽極Pt / 陰極Pt）', expr: '陽極: 2H<sub>2</sub>O → O<sub>2</sub> + 4H<sup>+</sup> + 4e<sup>−</sup> ／ 陰極: 2H<sub>2</sub>O + 2e<sup>−</sup> → H<sub>2</sub> + 2OH<sup>−</sup>', raw: 'H2O -> O2 + H / H2O -> H2 + OH' },
+            { type: '化学反応式', name: '電気分解・CuSO4水溶液（陽極Pt / 陰極Pt）', expr: '陽極: 2H<sub>2</sub>O → O<sub>2</sub> + 4H<sup>+</sup> + 4e<sup>−</sup> ／ 陰極: Cu<sup>2+</sup> + 2e<sup>−</sup> → Cu', raw: 'H2O -> O2 + H / Cu -> Cu' },
+            { type: '化学反応式', name: '電気分解・CuSO4水溶液（陽極Cu / 陰極Cu）', expr: '陽極: Cu → Cu<sup>2+</sup> + 2e<sup>−</sup> ／ 陰極: Cu<sup>2+</sup> + 2e<sup>−</sup> → Cu', raw: 'Cu -> Cu' },
+            { type: '化学反応式', name: '電気分解・CuCl2水溶液（陽極C / 陰極C）', expr: '陽極: 2Cl<sup>−</sup> → Cl<sub>2</sub> + 2e<sup>−</sup> ／ 陰極: Cu<sup>2+</sup> + 2e<sup>−</sup> → Cu', raw: 'Cl -> Cl2 / Cu -> Cu' },
+            { type: '化学反応式', name: '電気分解・NaCl水溶液（陽極C / 陰極Fe）', expr: '陽極: 2Cl<sup>−</sup> → Cl<sub>2</sub> + 2e<sup>−</sup> ／ 陰極: 2H<sub>2</sub>O + 2e<sup>−</sup> → H<sub>2</sub> + 2OH<sup>−</sup>', raw: 'Cl -> Cl2 / H2O -> H2 + OH' },
+            { type: '化学反応式', name: '電気分解・NaOH水溶液（陽極Pt / 陰極Pt）', expr: '陽極: 4OH<sup>−</sup> → 2H<sub>2</sub>O + O<sub>2</sub> + 4e<sup>−</sup> ／ 陰極: 2H<sub>2</sub>O + 2e<sup>−</sup> → H<sub>2</sub> + 2OH<sup>−</sup>', raw: 'OH -> H2O + O2 / H2O -> H2 + OH' },
+            { type: '化学反応式', name: '電気分解・AgNO3水溶液（陽極Pt / 陰極Pt）', expr: '陽極: 2H<sub>2</sub>O → O<sub>2</sub> + 4H<sup>+</sup> + 4e<sup>−</sup> ／ 陰極: Ag<sup>+</sup> + e<sup>−</sup> → Ag', raw: 'H2O -> O2 + H / Ag -> Ag' },
+            { type: '化学反応式', name: '電気分解・KI水溶液（陽極Pt / 陰極Pt）', expr: '陽極: 2I<sup>−</sup> → I<sub>2</sub> + 2e<sup>−</sup> ／ 陰極: 2H<sub>2</sub>O + 2e<sup>−</sup> → H<sub>2</sub> + 2OH<sup>−</sup>', raw: 'I -> I2 / H2O -> H2 + OH' },
+
+            // 沈殿生成反応（水酸化物イオン OH-）
+            { type: '化学反応式', name: '沈殿生成・Ag+とOH−（褐色）', expr: '2Ag<sup>+</sup> + 2OH<sup>−</sup> → H<sub>2</sub>O + Ag<sub>2</sub>O↓', raw: 'Ag + OH -> H2O + Ag2O' },
+            { type: '化学反応式', name: '沈殿生成・Cu2+とOH−（青白色）', expr: 'Cu<sup>2+</sup> + 2OH<sup>−</sup> → Cu(OH)<sub>2</sub>↓', raw: 'Cu + OH -> Cu(OH)2' },
+            { type: '化学反応式', name: '沈殿生成・Fe2+とOH−（緑白色）', expr: 'Fe<sup>2+</sup> + 2OH<sup>−</sup> → Fe(OH)<sub>2</sub>↓', raw: 'Fe + OH -> Fe(OH)2' },
+            { type: '化学反応式', name: '沈殿生成・Fe3+とOH−（赤褐色）', expr: 'Fe<sup>3+</sup> + 3OH<sup>−</sup> → Fe(OH)<sub>3</sub>↓', raw: 'Fe + OH -> Fe(OH)3' },
+            { type: '化学反応式', name: '沈殿生成・Zn2+とOH−（白色）', expr: 'Zn<sup>2+</sup> + 2OH<sup>−</sup> → Zn(OH)<sub>2</sub>↓', raw: 'Zn + OH -> Zn(OH)2' },
+            { type: '化学反応式', name: '沈殿生成・Pb2+とOH−（白色）', expr: 'Pb<sup>2+</sup> + 2OH<sup>−</sup> → Pb(OH)<sub>2</sub>↓', raw: 'Pb + OH -> Pb(OH)2' },
+            { type: '化学反応式', name: '沈殿生成・Al3+とOH−（白色）', expr: 'Al<sup>3+</sup> + 3OH<sup>−</sup> → Al(OH)<sub>3</sub>↓', raw: 'Al + OH -> Al(OH)3' },
+
+            // 沈殿生成反応（塩化物イオン Cl-）
+            { type: '化学反応式', name: '沈殿生成・Ag+とCl−（白色）', expr: 'Ag<sup>+</sup> + Cl<sup>−</sup> → AgCl↓', raw: 'Ag + Cl -> AgCl' },
+            { type: '化学反応式', name: '沈殿生成・Pb2+とCl−（白色）', expr: 'Pb<sup>2+</sup> + 2Cl<sup>−</sup> → PbCl<sub>2</sub>↓', raw: 'Pb + Cl -> PbCl2' },
+
+            // 沈殿生成反応（硫化物イオン S2-）
+            { type: '化学反応式', name: '沈殿生成・Fe2+とS2−（黒色・中性/塩基性）', expr: 'Fe<sup>2+</sup> + S<sup>2−</sup> → FeS↓', raw: 'Fe + S -> FeS' },
+            { type: '化学反応式', name: '沈殿生成・Zn2+とS2−（白色・中性/塩基性）', expr: 'Zn<sup>2+</sup> + S<sup>2−</sup> → ZnS↓', raw: 'Zn + S -> ZnS' },
+            { type: '化学反応式', name: '沈殿生成・Mn2+とS2−（淡桃色・中性/塩基性）', expr: 'Mn<sup>2+</sup> + S<sup>2−</sup> → MnS↓', raw: 'Mn + S -> MnS' },
+            { type: '化学反応式', name: '沈殿生成・Ni2+とS2−（黒色・中性/塩基性）', expr: 'Ni<sup>2+</sup> + S<sup>2−</sup> → NiS↓', raw: 'Ni + S -> NiS' },
+            { type: '化学反応式', name: '沈殿生成・Co2+とS2−（黒色・中性/塩基性）', expr: 'Co<sup>2+</sup> + S<sup>2−</sup> → CoS↓', raw: 'Co + S -> CoS' },
+            { type: '化学反応式', name: '沈殿生成・Ag+とS2−（黒色・全液性）', expr: '2Ag<sup>+</sup> + S<sup>2−</sup> → Ag<sub>2</sub>S↓', raw: 'Ag + S -> Ag2S' },
+            { type: '化学反応式', name: '沈殿生成・Cu2+とS2−（黒色・全液性）', expr: 'Cu<sup>2+</sup> + S<sup>2−</sup> → CuS↓', raw: 'Cu + S -> CuS' },
+            { type: '化学反応式', name: '沈殿生成・Pb2+とS2−（黒色・全液性）', expr: 'Pb<sup>2+</sup> + S<sup>2−</sup> → PbS↓', raw: 'Pb + S -> PbS' },
+            { type: '化学反応式', name: '沈殿生成・Hg2+とS2−（黒色・全液性）', expr: 'Hg<sup>2+</sup> + S<sup>2−</sup> → HgS↓', raw: 'Hg + S -> HgS' },
+            { type: '化学反応式', name: '沈殿生成・Cd2+とS2−（黄色・全液性）', expr: 'Cd<sup>2+</sup> + S<sup>2−</sup> → CdS↓', raw: 'Cd + S -> CdS' },
+
+            // 沈殿生成反応（炭酸イオン・硫酸イオン・クロム酸イオン）
+            { type: '化学反応式', name: '沈殿生成・Ca2+とCO32−（白色）', expr: 'Ca<sup>2+</sup> + CO<sub>3</sub><sup>2−</sup> → CaCO<sub>3</sub>↓', raw: 'Ca + CO3 -> CaCO3' },
+            { type: '化学反応式', name: '沈殿生成・Ba2+とCO32−（白色）', expr: 'Ba<sup>2+</sup> + CO<sub>3</sub><sup>2−</sup> → BaCO<sub>3</sub>↓', raw: 'Ba + CO3 -> BaCO3' },
+            { type: '化学反応式', name: '沈殿生成・Ca2+とSO42−（白色）', expr: 'Ca<sup>2+</sup> + SO<sub>4</sub><sup>2−</sup> → CaSO<sub>4</sub>↓', raw: 'Ca + SO4 -> CaSO4' },
+            { type: '化学反応式', name: '沈殿生成・Ba2+とSO42−（白色）', expr: 'Ba<sup>2+</sup> + SO<sub>4</sub><sup>2−</sup> → BaSO<sub>4</sub>↓', raw: 'Ba + SO4 -> BaSO4' },
+            { type: '化学反応式', name: '沈殿生成・Pb2+とSO42−（白色）', expr: 'Pb<sup>2+</sup> + SO<sub>4</sub><sup>2−</sup> → PbSO<sub>4</sub>↓', raw: 'Pb + SO4 -> PbSO4' },
+            { type: '化学反応式', name: '沈殿生成・Ag+とCrO42−（赤褐色）', expr: '2Ag<sup>+</sup> + CrO<sub>4</sub><sup>2−</sup> → Ag<sub>2</sub>CrO<sub>4</sub>↓', raw: 'Ag + CrO4 -> Ag2CrO4' },
+            { type: '化学反応式', name: '沈殿生成・Pb2+とCrO42−（黄色）', expr: 'Pb<sup>2+</sup> + CrO<sub>4</sub><sup>2−</sup> → PbCrO<sub>4</sub>↓', raw: 'Pb + CrO4 -> PbCrO4' },
+            { type: '化学反応式', name: '沈殿生成・Ba2+とCrO42−（黄色）', expr: 'Ba<sup>2+</sup> + CrO<sub>4</sub><sup>2−</sup> → BaCrO<sub>4</sub>↓', raw: 'Ba + CrO4 -> BaCrO4' }
+        ];
+
+        const inputEl = document.getElementById('elementInput');
+        const resultsEl = document.getElementById('resultsContainer');
+        const countEl = document.getElementById('resultCount');
+
+        /**
+         * 入力文字列を正規の元素記号形式（先頭大文字＋残り小文字）に整える
+         * 例: "fe" -> "Fe", "c" -> "C", "NA" -> "Na"
+         */
+        function normalizeSymbol(str) {
+            const trimmed = str.trim();
+            if (!trimmed) return '';
+            return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+        }
+
+        /**
+         * 結果一覧を画面に描画する関数
+         */
+        function renderResults(query) {
+            const trimmed = query.trim();
+
+            // 空欄の場合は全件表示
+            let filtered = chemicalData;
+            if (trimmed) {
+                const lowerQuery = trimmed.toLowerCase();
+                // アルファベット1〜2文字の場合は元素記号としても検索する
+                const isPossibleSymbol = /^[a-zA-Z]{1,2}$/.test(trimmed);
+                const symbolRegex = isPossibleSymbol
+                    ? new RegExp(escapeRegExp(normalizeSymbol(trimmed)) + '(?![a-z])')
+                    : null;
+
+                filtered = chemicalData.filter(item => {
+                    // 1. 名称での部分一致（大文字・小文字を区別しない）
+                    const matchName = item.name.toLowerCase().includes(lowerQuery);
+                    // 2. 元素記号での一致（従来の判定を維持）
+                    const matchSymbol = symbolRegex ? symbolRegex.test(item.raw) : false;
+                    return matchName || matchSymbol;
+                });
+            }
+
+            // 件数表示の更新
+            if (trimmed) {
+                countEl.textContent = `「${trimmed}」の検索結果: ${filtered.length}件`;
+            } else {
+                countEl.textContent = `全 ${filtered.length}件を表示中`;
+            }
+
+            // 結果が0件の場合
+            if (filtered.length === 0) {
+                resultsEl.innerHTML = `
+                    <div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-slate-500 text-sm">
+                        「${escapeHtml(trimmed)}」に一致する化学式・化学反応式は見つかりませんでした。
+                    </div>
+                `;
+                return;
+            }
+
+            // カード形式で一覧を生成
+            resultsEl.innerHTML = filtered.map(item => {
+                const badgeClass = item.type === '化学式'
+                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+
+                return `
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                        <div class="flex items-center gap-2 mb-1.5">
+                            <span class="text-xs font-medium px-2 py-0.5 rounded-md border ${badgeClass}">
+                                ${item.type}
+                            </span>
+                            <span class="text-sm font-medium text-slate-700">
+                                ${escapeHtml(item.name)}
+                            </span>
+                        </div>
+                        <div class="text-lg sm:text-xl font-semibold text-slate-900 tracking-wide overflow-x-auto py-0.5">
+                            ${item.expr}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 正規表現用の特殊文字エスケープ
+        function escapeRegExp(string) {
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        // HTMLエスケープ
+        function escapeHtml(string) {
+            return string
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // 入力のたびに即座に絞り込み
+        inputEl.addEventListener('input', (e) => {
+            renderResults(e.target.value);
+        });
+
+        // 初期表示
+        renderResults('');
+
+        // ============================================================
+        // 過去の問題集機能（右上ボタンから開く）
+        // ============================================================
+        const pastExamSets = [
+            {
+                id: 'kyotsu-5years',
+                title: '大学入学共通テスト（過去5年分：2022〜2026年）',
+                questions: [
+                    {
+                        q: '【2026年 共通テスト】水素燃料電池（酸性電解質）の負極・正極の反応と全体反応式を答えよ。',
+                        answer: '全体: 2H<sub>2</sub> + O<sub>2</sub> → 2H<sub>2</sub>O（負極: H<sub>2</sub> → 2H<sup>+</sup> + 2e<sup>−</sup>、正極: O<sub>2</sub> + 4H<sup>+</sup> + 4e<sup>−</sup> → 2H<sub>2</sub>O）',
+                        explanation: '2026年の典型出題。負極式を2倍して正極式と足し合わせると、電子（4e<sup>−</sup>）とH<sup>+</sup>が消去され、水素の燃焼と同じ全体反応式が得られます。'
+                    },
+                    {
+                        q: '【2025年 共通テスト】鉛蓄電池の放電時における負極・正極の反応式および全体反応式を答えよ。',
+                        answer: '全体: Pb + PbO<sub>2</sub> + 2H<sub>2</sub>SO<sub>4</sub> → 2PbSO<sub>4</sub> + 2H<sub>2</sub>O',
+                        explanation: '2025年の電池分野の頻出問題。両極ともPbSO<sub>4</sub>の白色沈殿が生じて質量が増加し、電解液中の硫酸が消費されるため密度が下がります。'
+                    },
+                    {
+                        q: '【2024年 共通テスト】炭酸カルシウムに希塩酸を加えたときに二酸化炭素が発生する化学反応式を答えよ。',
+                        answer: 'CaCO<sub>3</sub> + 2HCl → CaCl<sub>2</sub> + H<sub>2</sub>O + CO<sub>2</sub>',
+                        explanation: '2024年の無機化学・気体発生の定番問題。弱酸の塩（CaCO<sub>3</sub>）に強酸（HCl）を加える「弱酸の遊離反応」です。'
+                    },
+                    {
+                        q: '【2023年 共通テスト】過酸化水素水に酸化マンガン(IV)を加えたときに酸素が発生する反応の化学反応式を答えよ。',
+                        answer: '2H<sub>2</sub>O<sub>2</sub> → 2H<sub>2</sub>O + O<sub>2</sub>',
+                        explanation: '2023年の酸化還元・触媒の定番問題。酸化マンガン(IV)（MnO<sub>2</sub>）は触媒としてはたらき、反応式そのものには現れません。'
+                    },
+                    {
+                        q: '【2022年 共通テスト】酢酸エチルに水酸化ナトリウム水溶液を加えて加熱するけん化反応の化学反応式を答えよ。',
+                        answer: 'CH<sub>3</sub>COOC<sub>2</sub>H<sub>5</sub> + NaOH → CH<sub>3</sub>COONa + C<sub>2</sub>H<sub>5</sub>OH',
+                        explanation: '2022年の有機化学（エステル）の典型問題。エステル化（可逆反応）と異なり、塩基を用いたけん化はほぼ不可逆反応です。'
+                    }
+                ]
+            },
+            {
+                id: 'public-univ',
+                title: '国公立大学 二次試験（東大・京大・阪大・科学大）',
+                questions: [
+                    {
+                        q: '【東京大学】ニトロベンゼンをスズと塩酸で還元し、アニリンを得る反応（還元段階）の化学反応式を答えよ。',
+                        answer: 'C<sub>6</sub>H<sub>5</sub>NO<sub>2</sub> + 6[H] → C<sub>6</sub>H<sub>5</sub>NH<sub>2</sub> + 2H<sub>2</sub>O',
+                        explanation: '東京大学の有機化学で頻出の芳香族アミン合成。酸性条件下で還元するとまずアニリン塩酸塩ができるため、NaOHを加えてアニリンを遊離させます。'
+                    },
+                    {
+                        q: '【京都大学】ナイロン6,6を合成する縮合重合の化学反応式を答えよ。',
+                        answer: 'n H<sub>2</sub>N−(CH<sub>2</sub>)<sub>6</sub>−NH<sub>2</sub> + n HOOC−(CH<sub>2</sub>)<sub>4</sub>−COOH → [−NH−(CH<sub>2</sub>)<sub>6</sub>−NH−CO−(CH<sub>2</sub>)<sub>4</sub>−CO−]<sub>n</sub> + 2n H<sub>2</sub>O',
+                        explanation: '京都大学の高分子化学で定番の縮合重合。ヘキサメチレンジアミンとアジピン酸からアミド結合が形成され、2n分子のH<sub>2</sub>Oが脱離します。'
+                    },
+                    {
+                        q: '【大阪大学】ベンゼンを濃硝酸と濃硫酸の混合物でニトロ化する反応式を答えよ。',
+                        answer: 'C<sub>6</sub>H<sub>6</sub> + HNO<sub>3</sub> → C<sub>6</sub>H<sub>5</sub>NO<sub>2</sub> + H<sub>2</sub>O',
+                        explanation: '大阪大学の芳香族化合物の典型問題。濃硫酸は触媒・脱水剤としてはたらき、H原子がニトロ基（−NO<sub>2</sub>）に置換されます。'
+                    },
+                    {
+                        q: '【東京科学大学】ダニエル電池の正極で起こる反応（銅の析出）のイオン反応式を答えよ。',
+                        answer: 'Cu<sup>2+</sup> + 2e<sup>−</sup> → Cu↓',
+                        explanation: '東京科学大学の電気化学の基礎・応用で頻出。負極から流れてきた電子をCu<sup>2+</sup>が受け取って金属銅として析出します。'
+                    }
+                ]
+            },
+            {
+                id: 'private-univ',
+                title: '私立大学 入試（早稲田・慶應・東京理科・明治）',
+                questions: [
+                    {
+                        q: '【早稲田大学】サリチル酸に無水酢酸を反応させてアセチルサリチル酸（アスピリン）を合成する反応式を答えよ。',
+                        answer: 'C<sub>6</sub>H<sub>4</sub>(OH)COOH + (CH<sub>3</sub>CO)<sub>2</sub>O → C<sub>6</sub>H<sub>4</sub>(OCOCH<sub>3</sub>)COOH + CH<sub>3</sub>COOH',
+                        explanation: '早稲田大学で頻出の医薬品合成。サリチル酸のフェノール性ヒドロキシ基（−OH）がアセチル化され、副生成物として酢酸（CH<sub>3</sub>COOH）が生じます。'
+                    },
+                    {
+                        q: '【慶應義塾大学】ポリエチレンテレフタレート（PET）を合成する縮合重合の化学反応式を答えよ。',
+                        answer: 'n HO−CH<sub>2</sub>−CH<sub>2</sub>−OH + n HOOC−C<sub>6</sub>H<sub>4</sub>−COOH → [−O−CH<sub>2</sub>−CH<sub>2</sub>−O−CO−C<sub>6</sub>H<sub>4</sub>−CO−]<sub>n</sub> + 2n H<sub>2</sub>O',
+                        explanation: '慶應義塾大学の高分子分野で定番。エチレングリコールとテレフタル酸からエステル結合が形成される縮合重合です。脱離する水の係数（2n）に注意しましょう。'
+                    },
+                    {
+                        q: '【東京理科大学】エタノールを170℃程度で濃硫酸と加熱したときの分子内脱水の化学反応式を答えよ。',
+                        answer: 'C<sub>2</sub>H<sub>5</sub>OH → CH<sub>2</sub>=CH<sub>2</sub> + H<sub>2</sub>O',
+                        explanation: '東京理科大学で頻出のアルコールの脱水反応。約170℃では分子内脱水によりエチレンが生成します（約130℃では分子間脱水でジエチルエーテル）。'
+                    },
+                    {
+                        q: '【明治大学】硝酸銀水溶液に塩化ナトリウム水溶液を加えたときの沈殿生成の化学反応式を答えよ。',
+                        answer: 'AgNO<sub>3</sub> + NaCl → AgCl↓ + NaNO<sub>3</sub>',
+                        explanation: '明治大学の無機化学・イオン反応の典型問題。Ag<sup>+</sup>とCl<sup>−</sup>が結合し、白色沈殿の塩化銀（AgCl）を生じます。'
+                    }
+                ]
+            },
+            {
+                id: 'basic-chem',
+                title: '2025年 化学基礎 定期テスト',
+                questions: [
+                    {
+                        q: '塩酸と水酸化ナトリウム水溶液の中和反応の化学反応式を答えよ。',
+                        answer: 'HCl + NaOH → NaCl + H<sub>2</sub>O',
+                        explanation: '酸のH<sup>+</sup>と塩基のOH<sup>−</sup>が結びついて水（H<sub>2</sub>O）ができ、残りのNa<sup>+</sup>とCl<sup>−</sup>が塩（NaCl）になります。'
+                    },
+                    {
+                        q: '炭酸水素ナトリウムを加熱して熱分解するときの化学反応式を答えよ。',
+                        answer: '2NaHCO<sub>3</sub> → Na<sub>2</sub>CO<sub>3</sub> + H<sub>2</sub>O + CO<sub>2</sub>',
+                        explanation: '炭酸水素ナトリウム（重曹）を加熱すると、炭酸ナトリウム・水・二酸化炭素の3つに分解します。ベーキングパウダーが膨らむ原理です。'
+                    },
+                    {
+                        q: '硝酸銀水溶液に塩化ナトリウム水溶液を加えたときの沈殿生成の化学反応式を答えよ。',
+                        answer: 'AgNO<sub>3</sub> + NaCl → AgCl↓ + NaNO<sub>3</sub>',
+                        explanation: 'Ag<sup>+</sup>とCl<sup>−</sup>が結合して、水に溶けにくい白色沈殿の塩化銀（AgCl）を生じます。'
+                    }
+                ]
+            },
+            {
+                id: 'organic-polymer',
+                title: '2025年 有機・高分子化学 演習',
+                questions: [
+                    {
+                        q: 'ベンゼンを濃硝酸と濃硫酸の混合物でニトロ化する反応式を答えよ。',
+                        answer: 'C<sub>6</sub>H<sub>6</sub> + HNO<sub>3</sub> → C<sub>6</sub>H<sub>5</sub>NO<sub>2</sub> + H<sub>2</sub>O',
+                        explanation: '濃硫酸が触媒・脱水剤としてはたらき、ベンゼン環のH原子がニトロ基（−NO<sub>2</sub>）に置換されてニトロベンゼンが生成します。'
+                    },
+                    {
+                        q: 'ポリエチレン（PE）を合成する反応の種類と化学反応式を答えよ。',
+                        answer: 'n CH<sub>2</sub>=CH<sub>2</sub> → [−CH<sub>2</sub>−CH<sub>2</sub>−]<sub>n</sub>（付加重合）',
+                        explanation: 'エチレンの二重結合が開いて多数の分子が連続して結合する「付加重合」によってポリエチレンができます。'
+                    }
+                ]
+            },
+            {
+                id: 'battery',
+                title: '2024年 電池・電気化学 過去問',
+                questions: [
+                    {
+                        q: '鉛蓄電池の放電・充電における全体の化学反応式を答えよ。',
+                        answer: 'Pb + PbO<sub>2</sub> + 2H<sub>2</sub>SO<sub>4</sub> ⇄ 2PbSO<sub>4</sub> + 2H<sub>2</sub>O',
+                        explanation: '放電時は負極（Pb）と正極（PbO<sub>2</sub>）のどちらも硫酸鉛(II)（PbSO<sub>4</sub>）の白色沈殿に変化し、電解液の希硫酸の濃度が薄くなります。'
+                    },
+                    {
+                        q: 'ダニエル電池の正極で起こる反応（銅の析出）のイオン反応式を答えよ。',
+                        answer: 'Cu<sup>2+</sup> + 2e<sup>−</sup> → Cu↓',
+                        explanation: '負極の亜鉛から流れてきた電子を、電解液中のCu<sup>2+</sup>が受け取って金属の銅（Cu）として正極板に析出します。'
+                    }
+                ]
+            }
+        ];
+
+        const openQuizBtn = document.getElementById('openQuizBtn');
+        const closeQuizBtn = document.getElementById('closeQuizBtn');
+        const quizModal = document.getElementById('quizModal');
+        const quizModalTitle = document.getElementById('quizModalTitle');
+        const quizModalSubtitle = document.getElementById('quizModalSubtitle');
+        const quizModalBody = document.getElementById('quizModalBody');
+
+        // モーダルを開く
+        function openQuizModal() {
+            quizModal.classList.remove('hidden');
+            quizModal.classList.add('flex');
+            renderExamSetList();
+        }
+
+        // モーダルを閉じる
+        function closeQuizModal() {
+            quizModal.classList.add('hidden');
+            quizModal.classList.remove('flex');
+        }
+
+        // 1. 問題集のタイトル一覧を表示
+        function renderExamSetList() {
+            quizModalTitle.textContent = '過去の問題集';
+            quizModalSubtitle.textContent = '問題集のタイトルを選んで、過去問と解説を確認できます。';
+
+            quizModalBody.innerHTML = pastExamSets.map(set => `
+                <button
+                    type="button"
+                    data-set-id="${set.id}"
+                    class="w-full text-left p-4 bg-white border border-slate-200 rounded-xl hover:border-blue-400 hover:bg-blue-50/50 transition shadow-sm flex items-center justify-between gap-3"
+                >
+                    <div>
+                        <div class="font-bold text-slate-800 text-sm sm:text-base">${escapeHtml(set.title)}</div>
+                        <div class="text-xs text-slate-500 mt-1">収録問題: ${set.questions.length}問</div>
+                    </div>
+                    <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                    </svg>
+                </button>
+            `).join('');
+
+            quizModalBody.querySelectorAll('[data-set-id]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const selectedSet = pastExamSets.find(s => s.id === btn.dataset.setId);
+                    if (selectedSet) renderQuestionList(selectedSet);
+                });
+            });
+        }
+
+        // 2. 選んだ問題集の中の過去問一覧を表示
+        function renderQuestionList(examSet) {
+            quizModalTitle.textContent = examSet.title;
+            quizModalSubtitle.textContent = '問題を選ぶと解答と解説が表示されます。';
+
+            const backBtnHtml = `
+                <button
+                    type="button"
+                    id="backToSetsBtn"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline mb-1"
+                >
+                    ← 問題集一覧に戻る
+                </button>
+            `;
+
+            const listHtml = examSet.questions.map((item, idx) => `
+                <button
+                    type="button"
+                    data-q-index="${idx}"
+                    class="w-full text-left p-4 bg-white border border-slate-200 rounded-xl hover:border-emerald-400 hover:bg-emerald-50/40 transition shadow-sm"
+                >
+                    <div class="text-xs font-semibold text-emerald-700 mb-1">問 ${idx + 1}</div>
+                    <div class="text-sm text-slate-800 font-medium">${escapeHtml(item.q)}</div>
+                </button>
+            `).join('');
+
+            quizModalBody.innerHTML = backBtnHtml + listHtml;
+
+            document.getElementById('backToSetsBtn').addEventListener('click', renderExamSetList);
+            quizModalBody.querySelectorAll('[data-q-index]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const qIndex = Number(btn.dataset.qIndex);
+                    renderExplanation(examSet, qIndex);
+                });
+            });
+        }
+
+        // 3. 選んだ問題の解答と解説を表示
+        function renderExplanation(examSet, qIndex) {
+            const item = examSet.questions[qIndex];
+            quizModalTitle.textContent = `${examSet.title}（問 ${qIndex + 1}）`;
+            quizModalSubtitle.textContent = '解答・解説';
+
+            quizModalBody.innerHTML = `
+                <button
+                    type="button"
+                    id="backToQuestionsBtn"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline mb-1"
+                >
+                    ← 問題一覧に戻る
+                </button>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <div class="text-xs font-semibold text-slate-500 mb-1">問題</div>
+                    <p class="text-sm font-medium text-slate-900">${escapeHtml(item.q)}</p>
+                </div>
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                    <div class="text-xs font-semibold text-emerald-700 mb-1">解答</div>
+                    <div class="text-base sm:text-lg font-bold text-slate-900 overflow-x-auto py-0.5">${item.answer}</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4">
+                    <div class="text-xs font-semibold text-blue-700 mb-1">解説</div>
+                    <p class="text-sm text-slate-700 leading-relaxed">${item.explanation}</p>
+                </div>
+            `;
+
+            document.getElementById('backToQuestionsBtn').addEventListener('click', () => {
+                renderQuestionList(examSet);
+            });
+        }
+
+        openQuizBtn.addEventListener('click', openQuizModal);
+        closeQuizBtn.addEventListener('click', closeQuizModal);
+        quizModal.addEventListener('click', (e) => {
+            if (e.target === quizModal) closeQuizModal();
+        });
+
+        // ホーム画面に追加する手順モーダルの開閉
+        const openHomeGuideBtn = document.getElementById('openHomeGuideBtn');
+        const closeHomeGuideBtn = document.getElementById('closeHomeGuideBtn');
+        const homeGuideModal = document.getElementById('homeGuideModal');
+
+        function openHomeGuideModal() {
+            homeGuideModal.classList.remove('hidden');
+            homeGuideModal.classList.add('flex');
+        }
+
+        function closeHomeGuideModal() {
+            homeGuideModal.classList.add('hidden');
+            homeGuideModal.classList.remove('flex');
+        }
+
+        openHomeGuideBtn.addEventListener('click', openHomeGuideModal);
+        closeHomeGuideBtn.addEventListener('click', closeHomeGuideModal);
+        homeGuideModal.addEventListener('click', (e) => {
+            if (e.target === homeGuideModal) closeHomeGuideModal();
+        });
+
+        // ============================================================
+        // PWA（アプリ化）設定：単一ファイルのままManifestを生成
+        // ============================================================
+        (function setupPWA() {
+            const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#1e293b"/><text x="96" y="122" font-size="84" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="bold">H₂</text></svg>`;
+            const iconDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+            const manifest = {
+                name: '化学式・化学反応式ピックアップ',
+                short_name: '化学式ピックアップ',
+                start_url: '.',
+                display: 'standalone',
+                background_color: '#f8fafc',
+                theme_color: '#1e293b',
+                icons: [
+                    { src: iconDataUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' }
+                ]
+            };
+
+            const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+            const manifestUrl = URL.createObjectURL(manifestBlob);
+            const manifestLink = document.getElementById('pwaManifest');
+            if (manifestLink) manifestLink.href = manifestUrl;
+
+            const appleIcon = document.createElement('link');
+            appleIcon.rel = 'apple-touch-icon';
+            appleIcon.href = iconDataUrl;
+            document.head.appendChild(appleIcon);
+        })();
+
+        // 対応ブラウザ（Chrome / Edge等）でのワンタップインストール
+        let deferredPrompt = null;
+        const directInstallArea = document.getElementById('directInstallArea');
+        const installAppBtn = document.getElementById('installAppBtn');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            directInstallArea.classList.remove('hidden');
+        });
+
+        installAppBtn.addEventListener('click', async () => {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+            directInstallArea.classList.add('hidden');
+        });
+    </script>
+</body>
+</html>
